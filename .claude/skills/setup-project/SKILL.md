@@ -58,7 +58,8 @@ question, why it matters and where the answer goes. Rules for asking:
   and say the user can run `/setup-project --revisit` later.
 
 Cover, in this order: **A** the project · **B** users and scope · **C** stage
-and constraints · **D** stack and running it · **E** workflow and permissions ·
+and constraints · **D** stack and running it · **E** workflow weight and the git guardrails
+(always ask E2 and E3 — never leave them at the defaults silently) ·
 **F** handling rules for agents · **G** design (only if there is a UI).
 
 ## 3. Clarify the handling rules — the part that binds every session
@@ -74,7 +75,8 @@ care than anything else:
   Where a rule is ambiguous, ask a concrete case: *If a test is flaky, may I
   skip it to get green, or must I stop and tell you?*
 - Point out a conflict with a starter default instead of silently picking one,
-  for example a rule *commit after each step* against `agentMayCommit: false`.
+  for example a rule *commit after each step* against strict guardrails, or
+  *never plan in writing* against the full workflow.
 - Note which rules a hook already enforces (`guard-bash`, `guard-immutable`)
   and which rely on the agent alone, so the user knows what is guaranteed.
 
@@ -87,7 +89,10 @@ Project      Acme Billing — invoicing for freelancers (owner: Jane Doe, @janed
 Stage        prototype, 1 developer, nothing in production
 Scope        shipped: —   planned: invoices, clients, PDF export   out: payroll, tax filing
 Stack        Next.js 15 · Postgres + Prisma · Vitest · run with `npm run dev` (found in package.json)
-Workflow     trunk-based on main · agent may commit, never push · PRs under 1,500 lines
+Workflow     light (/build, no spec or ADR) · /start for schema and auth changes
+Guardrails   strict + commit: allow → commit allow · push deny · pushProtected deny ·
+             forcePush deny · noVerify deny · destructive ask
+Branches     trunk-based on main · PRs under 1,500 lines
 Agreements   7 rules (listed in full below)
 Open         who the second user role is · hosting target
 Files        .claude/CLAUDE.md · docs/product.md · docs/STATUS.md · scripts/project.config.json · …
@@ -101,18 +106,22 @@ change or drop?* Make the changes and confirm again if they were substantial.
 Only now. Each answer goes where questions.md says. In summary:
 
 1. **Placeholders** left? Run `node scripts/init.mjs --name … --owner … --github …
-   [--integration … --release …] [--agent-may-commit]` with the answers.
+   [--integration … --release …] [--workflow full|light] [--guardrails
+   strict|balanced|relaxed]` with the answers.
 2. **`.claude/CLAUDE.md`** — replace the HTML-comment prompts with real content:
    the one-paragraph pitch, *The stack, and the choices with consequences* (only
    choices that change how code is written), the real code tree under *Where
    the code lives*, the *Working agreements* section, and any adjustment the
-   user made to *Hard rules*. Delete the *Setup status* block at the top.
+   user made to *Hard rules*. In the plan rule, keep only the sub-bullet for
+   the chosen `workflow` (full or light), so a session never has to work out
+   which applies. Delete the *Setup status* block at the top.
    Keep it short: it loads into every session.
 3. **`docs/product.md`** — users and roles, one section per area with
    **Shipped** / **Planned**, out-of-scope items, and *Ideas — not decided*.
 4. **`docs/STATUS.md`** — *Now* becomes the user's real first priorities; open
    questions from the interview go under a new *Open questions* heading.
-5. **`scripts/project.config.json`** — `agentMayCommit`, branches, `immutable`
+5. **`scripts/project.config.json`** — `workflow`, `guardrails` (the preset plus
+   any per-action override from E2b), branches, `immutable`
    paths, `pr.sizeLimit`, and the real `verify` steps (lint, type-check, test,
    build, the slow suite under `fullSteps`), using the manifest's script names.
    Add toolchain setup to `.github/workflows/_verify.yml` if the stack needs it.
@@ -124,9 +133,10 @@ Only now. Each answer goes where questions.md says. In summary:
 9. **A path-scoped rule** (copy `.claude/rules/_template.md`) for any working
    agreement that applies to one area of the code only — it then loads with
    that code instead of sitting in `CLAUDE.md` — and map it in `docs-map.json`.
-10. **A Proposed ADR** for any real choice between alternatives the user
-    described (*we picked Postgres over Mongo because…*), per
-    [`adr.md`](../implementation-docs/adr.md), and its row in the index.
+10. **Choices the user already made** (*we picked Postgres over Mongo
+    because…*): full workflow — a Proposed ADR per
+    [`adr.md`](../implementation-docs/adr.md) and its row in the index; light
+    workflow — one line each in the decision log of `docs/decisions/README.md`.
 11. **`scripts/project.config.json`**: set `"setupComplete": true` last.
 
 An existing project keeps its old docs: link them from `docs/README.md`, move
@@ -143,8 +153,10 @@ node scripts/verify.mjs --all
 
 Report: the files changed, the working agreements as written, the open
 questions and who must answer them, and which agreements a hook enforces. Then
-suggest `/start` for the first unit of work. Do not commit unless the user's new
-`agentMayCommit` says agents may; suggest `/generate-commit-message` instead.
+suggest `/start` (full) or `/build` (light) for the first unit of work. Commit
+only if the new `guardrails` allow it; otherwise suggest
+`/generate-commit-message` and hand over. Show the effective guardrails as a
+table — action, deny / ask / allow — so the user sees exactly what was set.
 
 ## Rules
 

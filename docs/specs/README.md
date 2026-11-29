@@ -1,5 +1,9 @@
 # Specs — what each unit of work agreed to before it started
 
+**Full workflow only.** With `workflow: light` there are no spec files: `/build`
+agrees the plan in chat, and the record is the work log and the decision log.
+A light project can still write a spec for one risky change with `/start`.
+
 One file per feature, `YYYY-MM-DD-<slug>.md`, written by `/start` and approved by
 {{OWNER}} **before any code is written**. A spec is short and it is committed,
 which is the whole point: the decisions behind a feature otherwise survive only

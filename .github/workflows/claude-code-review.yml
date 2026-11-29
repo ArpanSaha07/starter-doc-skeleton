@@ -82,9 +82,13 @@ jobs:
             `docs/specs/`. Read that file. Its Goal, Decisions taken and
             Files expected to change say what this PR may do; its Out of scope
             says what it must not.
-            - If there is no Spec line, it says n/a, or the file does not
-              exist, say so first. For n/a, only check that the diff is small
-              and does one thing.
+            - If `scripts/project.config.json` sets `"workflow": "light"`,
+              there are no spec files: treat the What and why section as the
+              agreed plan, list what the diff does beyond it, and do not flag
+              the missing spec.
+            - Otherwise, if there is no Spec line, it says n/a, or the file
+              does not exist, say so first. For n/a, only check that the diff
+              is small and does one thing.
             - List every change in the diff the spec does not cover, and
               anything its Out of scope excludes, with the file path.
             - Always flag, unless the spec names it: a new dependency in any

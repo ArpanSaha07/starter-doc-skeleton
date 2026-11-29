@@ -6,12 +6,19 @@ A project skeleton for building software with Claude Code (or any coding agent)
 - **A knowledge base in `docs/`** — status, product scope, architecture docs,
   decisions (ADRs), specs, a work queue and a bug log, each with one job and a
   rule for when it changes.
-- **A spec-first workflow as skills** — `/start` agrees the work before code,
-  `/wrap-up` writes what was learned back into the docs, `/open-pr`,
-  `/log-bug` and `/generate-commit-message` do the paperwork.
+- **Two workflow weights, as skills** — switch with `workflow` in the config:
+  - **full**: `/start` writes a spec the owner approves before code, real
+    choices get an ADR, `/wrap-up` writes what was learned back into the docs;
+  - **light**: `/build` agrees a short plan in chat, builds, verifies and
+    records a few lines — no spec, no ADR, so features move faster.
+
+  `/open-pr`, `/log-bug` and `/generate-commit-message` do the paperwork in both.
+- **Git guardrails you choose** — strict, balanced or relaxed (or per action):
+  whether an agent may `git commit`, `git push`, push a shared branch,
+  force-push, skip hooks or discard work. A hook enforces the choice.
 - **Hooks that hold the rules** — a SessionStart hook that prints where the
-  project is, guards that refuse `--no-verify`, pushes to shared branches and
-  edits to shipped migrations, and git hooks for commit messages and pre-push checks.
+  project is, the git guardrails, a guard on edits to shipped migrations, and
+  git hooks for commit messages and pre-push checks.
 - **Local–CI parity** — one list of checks in `scripts/project.config.json`,
   run by the pre-push hook and by CI through the same script.
 - **CI with a single required check**, secret scanning, dead-link checking,
@@ -33,7 +40,8 @@ rm -rf .git && git init -b main
 # 2. Fill the placeholders and turn the git hooks on.
 node scripts/init.mjs --name "Acme Billing" --owner "Jane Doe" --github janedoe
 #   optional: --integration develop --release main   (same name twice = trunk-based)
-#             --agent-may-commit                      (let agents commit and push)
+#             --workflow light                        (no spec / ADR; default full)
+#             --guardrails balanced                   (agent commits, asks to push; default strict)
 
 # 3. Check it is green before adding anything.
 node scripts/verify.mjs --all
@@ -84,7 +92,7 @@ could not fill.
 │   ├── CLAUDE.md              loaded every session: the map, hard rules, conventions
 │   ├── settings.json          hooks + a read-only allowlist + no commit trailers
 │   ├── rules/                 path-scoped traps, auto-loaded with matching code
-│   ├── skills/                setup-project · start · wrap-up · open-pr · log-bug · implementation-docs
+│   ├── skills/                setup-project · build · start · wrap-up · open-pr · log-bug · implementation-docs
 │   └── commands/              generate-commit-message
 ├── docs/
 │   ├── README.md              the index — every doc, one line
@@ -121,10 +129,13 @@ could not fill.
 
 ```
 set up    /setup-project ──▶ interview ──▶ confirmed summary ──▶ CLAUDE.md · product.md · STATUS · config
-agree     /start ──▶ docs/specs/<date>-<slug>.md (draft) ──▶ owner sets Status: approved
+agree     full:  /start ──▶ docs/specs/<date>-<slug>.md (draft) ──▶ owner sets Status: approved
+          light: /build ──▶ plan in chat ──▶ owner says yes
 build     branch ──▶ commit [commit-msg] [pre-commit: doc drift] ──▶ push [pre-push: verify.mjs]
+          (an agent commits and pushes only as far as the guardrails allow)
 check     PR ──▶ CI (required) · PR checks (warn) · Claude review · code owners
-record    /wrap-up ──▶ STATUS · tasks-completed · bugs · ADRs · rules · docs · spec shipped
+record    full:  /wrap-up ──▶ STATUS · tasks-completed · bugs · ADRs · rules · docs · spec shipped
+          light: /build ──▶ STATUS line · work-log entry · decision-log line · rule or bug if any
 merge     owner squash-merges; the PR title becomes the commit subject
 ```
 
@@ -142,7 +153,8 @@ architecture doc in [`sdlc-workflow.md`](docs/architecture/sdlc-workflow.md).
 | Change the project description or the agent rules later | `/setup-project --revisit`, or edit *Working agreements* in `.claude/CLAUDE.md` |
 | Add your build, lint and tests | `verify.components` in `scripts/project.config.json`; toolchain setup in `.github/workflows/_verify.yml` |
 | Protect other append-only files | `immutable` in `scripts/project.config.json` (migrations are the default example) |
-| Let agents commit and push | `"agentMayCommit": true`, and edit the first hard rule in `.claude/CLAUDE.md` |
+| Go faster: no spec, no ADR | `"workflow": "light"` — then use `/build` ([comparison](docs/setup-guide.md#choosing-a-workflow)) |
+| Let agents commit, or commit and push | `"guardrails": { "preset": "balanced" }` or `"relaxed"`, or per action ([table](docs/setup-guide.md#choosing-the-guardrails)) |
 | Go trunk-based | `init.mjs --integration main --release main` |
 | Add a trap for an area | copy `.claude/rules/_template.md`, map it in `scripts/docs-map.json` |
 | Document a new subsystem | the `implementation-docs` skill: the doc, its line in `docs/README.md`, its entry in `docs-map.json` |

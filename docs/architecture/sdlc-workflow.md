@@ -7,7 +7,10 @@
 
 Work moves through five stages — **agree, build, check, review, record** — and
 every stage has one tool that does it, so nobody has to remember the process.
-`/start` writes a spec the owner approves before code. Git hooks check commit
+Before code, the plan is agreed in one of two weights set by `workflow`: `full`
+(`/start` writes a spec the owner approves; real choices get an ADR) or `light`
+(`/build` agrees a short plan in chat; a choice is one line in the decision
+log). An agent's git commands stay inside the `guardrails` the owner chose. Git hooks check commit
 messages and run the same checks as CI before every push. CI has a single
 required check, `CI`, and everything else on a pull request warns rather than
 blocks. `/wrap-up` writes what was learned back into `docs/` so the next
@@ -27,7 +30,8 @@ that matter.
 ## Overview
 
 ```
- idea ──▶ /start ──▶ spec (draft) ──▶ owner approves ──▶ branch from integration
+ idea ──▶ full:  /start ──▶ spec (draft) ──▶ owner approves ──┐
+      └─▶ light: /build ──▶ plan in chat ──▶ owner says yes ──┴─▶ branch from integration
                                                               │
    ┌──────────────────────────────────────────────────────────┘
    ▼
@@ -70,6 +74,10 @@ holds the git hard rules.
   survey the repository, ask about purpose, scope, stack, workflow and the
   working agreements, confirm a summary, then write `CLAUDE.md`, the docs and
   the config, and set `setupComplete`. `--revisit` re-asks what may have changed.
+- **`skills/build`** — the light workflow in one skill: orient, plan in chat,
+  build with tests, `verify.mjs`, record (STATUS row, work-log entry,
+  decision-log line, rule or bug if any), commit as the guardrails allow.
+  Suggests `/start` for risky work.
 - **`skills/start`** — orient (decisions index, one doc, grep the queue and the
   bugs), ask every open question, write the spec, stop.
 - **`skills/wrap-up`** — the ten-step end-of-unit checklist. Manual only
@@ -93,11 +101,12 @@ holds the git hard rules.
   entry in the config, refuses editing a file that exists on the shared
   branches, and a new file reusing a version number held there. Bypass:
   `ALLOW_IMMUTABLE_EDIT=1`.
-- **`guard-bash.mjs`** (PreToolUse on Bash) — refuses `--no-verify`, pushes to
-  the integration or release branch, and (while `agentMayCommit` is false) any
-  commit or push; asks before `reset --hard`, `clean -f` and other commands that
-  discard work. Bypass: `ALLOW_GUARDED_GIT=1` in the environment Claude Code was
-  started with.
+- **`guard-bash.mjs`** (PreToolUse on Bash) — sorts each git command into six
+  actions (`commit`, `push`, `pushProtected`, `forcePush`, `noVerify`,
+  `destructive`) and applies `guardrails`: deny refuses, ask prompts, allow
+  passes. Presets strict / balanced / relaxed live in `scripts/lib/project.mjs`;
+  a typo falls back to strict for that action. Bypass: `ALLOW_GUARDED_GIT=1` in
+  the environment Claude Code was started with.
 - **`*.test.mjs`** — one per guard. Run by `verify.mjs` (the `tooling`
   component) because a guard that stops refusing fails silently.
 
@@ -112,7 +121,7 @@ holds the git hard rules.
 ### Scripts (`scripts/`)
 
 - **`project.config.json`** — project name, owner, branches,
-  `setupComplete`, `agentMayCommit`, `immutable`, PR size and lockfiles, and the `verify`
+  `setupComplete`, `workflow`, `guardrails`, `immutable`, PR size and lockfiles, and the `verify`
   components.
 - **`verify.mjs`** — runs each changed component's steps (all of them on
   `--all`, or when a `runEverythingWhen` path changed, or when the base is

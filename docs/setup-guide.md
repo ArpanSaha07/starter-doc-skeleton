@@ -57,7 +57,7 @@ Aim for under about 150 lines; link out for detail.
 | The stack, and the choices with consequences | Only choices that change how code is written, each with its consequence | *Prisma — never write raw SQL outside `db/queries/`; every query there has a test.* |
 | Where the code lives | The real top-level tree, one comment per folder | `app/  # Next.js routes; Server Components by default` |
 | The map | Add a row per doc you write later | *Change how payments work → `docs/architecture/payments.md`* |
-| Hard rules | Keep the starter's unless you mean to drop one; adjust the commit rule to your `agentMayCommit` | — |
+| Hard rules | Keep the starter's unless you mean to drop one. In *Agree the plan before code*, keep only the sub-bullet for your `workflow` | — |
 | Working agreements | Your standing instructions, one imperative line each, with who agreed and when | *Ask before adding any dependency (Jane, 2026-11-29).* |
 
 **What makes a good working agreement.** An agent must be able to obey it
@@ -94,12 +94,55 @@ session — keep it short and current.
 - `verify.components` — your real lint, type-check, test and build commands
   (the slow suite under `fullSteps`). This is what pre-push **and** CI run.
 - `immutable` — folders whose files never change once shipped (migrations).
-- `agentMayCommit` — `false` means you commit; `true` lets agents commit (the
-  push guard to shared branches stays on either way).
+- `workflow` — `full` (spec approved before code, an ADR per real choice) or
+  `light` (`/build`: a plan agreed in chat, a one-line decision log). See
+  *Choosing a workflow* below.
+- `guardrails` — what an agent may do with git; see *Choosing the guardrails*.
 - `pr.sizeLimit` — the PR size guideline.
 
 Add any toolchain your checks need (Java, Python, a database service) to
 `.github/workflows/_verify.yml`.
+
+### Choosing a workflow
+
+| | Full | Light |
+|---|---|---|
+| Before code | `/start` writes `docs/specs/<date>-<slug>.md`; you set *approved* | `/build` posts a plan in chat; you say yes |
+| A real choice | A Proposed ADR in `docs/decisions/` | One line in the decision log |
+| After code | `/wrap-up`, ten steps | The last two steps of `/build` |
+| Best for | Teams, production, user data, money | Solo work, prototypes, small teams moving fast |
+
+Light by default with full for risky work is a common middle: set `light`, and
+add a working agreement such as *Use /start for schema, public API, auth and
+payment changes*. Either way the tests, `verify.mjs` and the guardrails are the
+same.
+
+### Choosing the guardrails
+
+`guardrails` in the config takes a preset and, optionally, an override per
+action. `guard-bash.mjs` enforces it on every command an agent runs.
+
+| Action | strict (default) | balanced | relaxed |
+|---|---|---|---|
+| `commit` — git commit | deny | allow | allow |
+| `push` — push a feature branch | deny | ask | allow |
+| `pushProtected` — push the integration or release branch | deny | deny | ask |
+| `forcePush` — `--force`, `+refspec` | deny | deny | ask |
+| `noVerify` — skip the git hooks | deny | deny | ask |
+| `destructive` — reset --hard, clean -f, branch -D… | ask | ask | allow |
+
+*deny* refuses the command, *ask* shows you a permission prompt each time,
+*allow* lets it run. Examples:
+
+```json
+"guardrails": { "preset": "balanced" }
+"guardrails": { "preset": "strict", "commit": "allow" }
+```
+
+The second lets an agent commit but never push. A typo or an unknown value
+falls back to *deny* for that action, so a mistake never loosens a guard.
+`ALLOW_GUARDED_GIT=1` in the environment you start Claude Code with bypasses
+the hook entirely, for the rare case you need it.
 
 ## 6. The rest, as the project needs them
 

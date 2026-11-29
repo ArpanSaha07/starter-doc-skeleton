@@ -31,6 +31,7 @@ reads a folder, they read an index.
 |---|---|---|---|---|
 | [ADR-001](ADR-001-knowledge-base-in-docs-wiring-in-claude.md) | The knowledge base lives in root `docs/`; `.claude/` keeps only Claude Code's wiring | Proposed — inherited from the starter | Claude Code loads rules from elsewhere | — |
 | [ADR-002](ADR-002-pr-guidance-warns-gates-are-few.md) | Pull requests are gated only by `CI` and review; title, template and size warn | Proposed — inherited from the starter | warnings are routinely ignored | `rules/ci-and-tooling.md` |
+| [ADR-003](ADR-003-two-workflow-weights-full-and-light.md) | Two workflow weights, full and light, chosen per project in the config | Proposed — inherited from the starter | a light project re-argues decisions or ships a regression a spec would have caught | — |
 
 ## Decisions waiting to be written
 
@@ -39,10 +40,13 @@ Choices that have been made, or must be, without a record yet. Each is a
 
 - <!-- e.g. How the API authenticates the browser: bearer token or httpOnly cookie. -->
 
-## Decided without an ADR
+## Decision log — decided without an ADR
 
-Recorded where the decision was made rather than here, because each was forced
-by a defect rather than chosen between attractive alternatives. Listed so a
-later session does not read the silence as *nobody decided*.
+One line per decision that has no ADR: in the **light** workflow, every choice
+made while building; in either workflow, choices forced by a defect rather
+than picked between attractive alternatives. Listed so a later session does not
+read the silence as *nobody decided*, and does not quietly remake the choice.
+Newest first. A line that turns out to matter more can be promoted to an ADR.
 
-- <!-- **The decision** — [BUG-NNN](../bugs/fixed_bugs.md): one line on why there was no real alternative. -->
+- <!-- **2026-01-16 — Invoice lists page by cursor, not offset.** Offsets skip rows when invoices are added mid-scroll; page numbers rejected. (Jane) -->
+- <!-- **2026-01-12 — Retry the payment webhook three times, then alert** — [BUG-NNN](../bugs/fixed_bugs.md): the provider gives no ordering guarantee. -->

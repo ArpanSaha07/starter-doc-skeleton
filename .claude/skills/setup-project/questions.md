@@ -108,18 +108,47 @@ from the manifest's scripts)
 - Goes to: `init.mjs --integration/--release`; with the last option, say that
   the PR checks and Claude review will not run, and record it.
 
-**E2 · ask** — *May the agent commit and push?*
-- Options: *Never — I review, commit and push* (starter default) · *Commit on
-  feature branches, never push* · *Commit and push feature branches; never touch
-  main or develop*
-- Goes to: `agentMayCommit` (true for options 2 and 3) and the first hard rule
-  in `CLAUDE.md`. Option 2 needs a working agreement *never run git push*,
-  which no hook enforces once `agentMayCommit` is true — say so.
+**E2 · ask** — *How strict should the guardrails on the coding agent be? In
+particular: may it run `git commit`, and may it run `git push`?*
+- Why: this decides what an agent can do without you, and the hook
+  (`guard-bash.mjs`) enforces the answer — it is not just advice.
+- Options, each with a preview of what it allows:
+  - *Strict — I review, commit and push* (starter default): commit and push
+    refused; reset, clean and other work-discarding commands ask first.
+  - *Balanced — agent commits, asks before each push*: commits freely;
+    pushing a feature branch asks every time; pushing main or develop,
+    force-push and `--no-verify` refused.
+  - *Relaxed — agent commits and pushes feature branches*: pushing a shared
+    branch, force-push and `--no-verify` ask first; nothing else does.
+  - *Custom — I will choose per action*: go to E2b.
+- Goes to: `guardrails` in `scripts/project.config.json`
+  (`{ "preset": "balanced" }`), and the guardrails line of *Hard rules*.
 
-**E3 · ask** — *How should a unit of work start?*
-- Options: *Spec first with /start, approved before code* (starter default) ·
-  *Spec only for features, not small fixes* · *No specs — discuss in chat*
-- Goes to: `CLAUDE.md` hard rules; `CONTRIBUTING.md` flow.
+**E2b · ask** (only for *Custom*) — one question per action, options
+*Refuse* · *Ask me each time* · *Allow*, in two rounds of up to four:
+- `commit` — *May the agent run git commit?*
+- `push` — *May it push a feature branch?*
+- `pushProtected` — *May it push {{INTEGRATION_BRANCH}} or {{RELEASE_BRANCH}} directly?*
+  (recommend *Refuse*: those move by pull request)
+- `noVerify` — *May it skip the git hooks with --no-verify?* (recommend *Refuse*)
+- `forcePush` — *May it force-push?*
+- `destructive` — *May it discard uncommitted work (reset --hard, clean -f…)?*
+- Goes to: `guardrails`, as the closest preset plus overrides, for example
+  `{ "preset": "strict", "commit": "allow" }`. Read the resulting table back.
+
+**E3 · ask** — *How much process before a feature is built?*
+- Why: the full workflow protects decisions that are expensive to get wrong;
+  the light one is faster for everything else. Switchable later in the config.
+- Options:
+  - *Full — spec approved before code, an ADR for each real choice* (starter
+    default; best for teams, production, anything with user data).
+  - *Light — agree a short plan in chat, no spec, no ADR* (fastest; best solo
+    or while prototyping). `/build` runs it.
+  - *Light by default, full for risky changes* — light, plus a working
+    agreement: *use /start for schema, public API, auth and payment changes*.
+- Goes to: `workflow` in `scripts/project.config.json`; the plan line of
+  *Hard rules* in `CLAUDE.md` (keep only the chosen weight's sub-bullet);
+  `CONTRIBUTING.md` flow.
 
 **E4 · ask** — *Preferred PR size?*
 - Options: *Under 400 lines* · *Under 1,500 lines* · *Under 4,000 lines*
@@ -187,7 +216,7 @@ products whose design you like or want to differ from.*
 | `docs/product.md` | A1, B1–B3 |
 | `docs/STATUS.md` | A2, open questions |
 | `docs/TODO/todo.md` | A2, B2 |
-| `scripts/project.config.json` | D3, D4, E1, E2, E4 |
+| `scripts/project.config.json` | D3, D4, E1, E2, E2b, E3, E4 |
 | `.github/workflows/_verify.yml` | D1, D3 (toolchain) |
 | `.github/CODEOWNERS` | C2 |
 | `CONTRIBUTING.md` | C2, D2, E1, E3 |

@@ -6,6 +6,10 @@ allowed-tools: Read, Write, Glob, Grep, AskUserQuestion, Bash(git status:*), Bas
 
 # Starting a unit of work
 
+**Light workflow?** If `workflow` is `light` in `scripts/project.config.json`,
+use [`/build`](../build/SKILL.md) instead, unless the user asked for a spec or
+the change is risky (schema, public API, auth, user data) — then carry on here.
+
 Nothing here is code. This produces one short, committed spec that says what was
 agreed, so the next session — always a fresh one — does not re-derive it or
 quietly contradict it.

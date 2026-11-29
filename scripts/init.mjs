@@ -3,7 +3,8 @@
  * One-time setup for a project created from this starter.
  *
  *   node scripts/init.mjs --name "Acme Billing" --owner "Jane Doe" --github janedoe \
- *     [--integration develop] [--release main] [--agent-may-commit] [--dry-run]
+ *     [--integration develop] [--release main] [--workflow full|light]
+ *     [--guardrails strict|balanced|relaxed] [--dry-run]
  *
  * What it does, in order:
  *
@@ -15,7 +16,8 @@
  *        INTEGRATION_BRANCH   where feature PRs go (default develop)
  *        RELEASE_BRANCH       what is released (default main)
  *        TODAY                today's date, for the first stamps
- *   2. Sets agentMayCommit in scripts/project.config.json if asked.
+ *   2. Sets `workflow` and the `guardrails` preset in scripts/project.config.json
+ *      if asked (defaults: full, strict). /setup-project asks about both.
  *   3. Turns the committed git hooks on: git config core.hooksPath .githooks
  *   4. Reports any placeholder it could not fill.
  *
@@ -61,7 +63,10 @@ function* files(dir) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) {
-      if (!SKIP_DIRS.has(name)) yield* files(full);
+      // Build-output names are skipped, except under .claude/ — where `build` is
+      // a skill, not output.
+      const inClaude = relative(REPO, full).split(sep)[0] === ".claude";
+      if (inClaude || !SKIP_DIRS.has(name)) yield* files(full);
     } else if (TEXT.test(name) && full !== SELF) {
       yield full;
     }
@@ -83,8 +88,21 @@ for (const file of files(REPO)) {
 }
 
 const configPath = join(REPO, "scripts", "project.config.json");
-if (argv.includes("--agent-may-commit") && existsSync(configPath) && !dryRun) {
-  const text = readFileSync(configPath, "utf8").replace(/"agentMayCommit":\s*false/, '"agentMayCommit": true');
+// --agent-may-commit is the older spelling of --guardrails balanced.
+const workflow = valueOf("--workflow");
+const guardrails = valueOf("--guardrails") ?? (argv.includes("--agent-may-commit") ? "balanced" : undefined);
+if (workflow && !["full", "light"].includes(workflow)) {
+  console.error(`--workflow must be full or light, not ${workflow}`);
+  process.exit(1);
+}
+if (guardrails && !["strict", "balanced", "relaxed"].includes(guardrails)) {
+  console.error(`--guardrails must be strict, balanced or relaxed, not ${guardrails}`);
+  process.exit(1);
+}
+if ((workflow || guardrails) && existsSync(configPath) && !dryRun) {
+  let text = readFileSync(configPath, "utf8");
+  if (workflow) text = text.replace(/"workflow":\s*"[a-z]+"/, `"workflow": "${workflow}"`);
+  if (guardrails) text = text.replace(/"guardrails":\s*\{[^}]*\}/, `"guardrails": { "preset": "${guardrails}" }`);
   writeFileSync(configPath, text);
 }
 
@@ -99,6 +117,7 @@ if (git(["rev-parse", "--git-dir"]) !== null) {
 
 console.log(`${dryRun ? "[dry run] " : ""}filled placeholders in ${changed} file(s)`);
 console.log(`git hooks: ${hooks}`);
+console.log(`workflow: ${workflow ?? "unchanged"} · guardrails: ${guardrails ?? "unchanged"}`);
 if (leftover.length) {
   console.log(`\n${leftover.length} placeholder(s) left unfilled:`);
   for (const l of leftover) console.log(`  ${l}`);

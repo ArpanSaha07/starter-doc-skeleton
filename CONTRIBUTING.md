@@ -24,6 +24,18 @@ first PR; the rules are short because the repository checks most of them for you
 
 ## How a feature flows
 
+The project runs one of two weights, set by `workflow` in
+`scripts/project.config.json` (currently the starter default, `full`).
+
+**Light** (`workflow: light`): ask your agent to `/build` it. It posts a short
+plan — goal, approach, files, tests — and waits for a yes; builds it with
+tests; runs `verify.mjs`; records a line in STATUS, the work log and, if a
+choice was made, the decision log. Then open the PR with `/open-pr`
+(`Spec: n/a`) and continue from step 8 below. Risky work (schema, public API,
+auth, user data) still goes through the full flow.
+
+**Full** (`workflow: full`):
+
 1. **Discuss it with {{OWNER}}.** Agree what it is and roughly how.
 2. **Brainstorm with your agent.** Share the discussion, explore the options.
 3. **Write the spec with `/start`.** It reads the relevant docs, asks about
@@ -82,6 +94,11 @@ The Claude review runs when the PR opens. To run it again after changes, close
 and reopen the PR.
 
 ## Rules
+
+- An agent's git commands stay inside `guardrails` in
+  `scripts/project.config.json` — whether it may commit, push, push shared
+  branches, force-push, skip hooks or discard work. Do not loosen them for a
+  teammate's session without {{OWNER}}.
 
 - Never push to `{{RELEASE_BRANCH}}`, `{{INTEGRATION_BRANCH}}`, or someone else's
   branch. Never force-push a branch someone else is using.

@@ -20,13 +20,40 @@ const DEFAULTS = {
   owner: "the project owner",
   integrationBranch: "develop",
   releaseBranch: "main",
-  agentMayCommit: false,
+  workflow: "full",
+  guardrails: { preset: "strict" },
   setupComplete: true,
   immutable: [],
   scratchFiles: [".claude/docs/commit-message.md", ".claude/docs/pr-body.md"],
   pr: { sizeLimit: 4000, lockfiles: [] },
   verify: { runEverythingWhen: [".github/workflows/"], components: [] },
 };
+
+export const GUARDRAIL_ACTIONS = ["commit", "push", "pushProtected", "forcePush", "noVerify", "destructive"];
+
+export const GUARDRAIL_PRESETS = {
+  strict: { commit: "deny", push: "deny", pushProtected: "deny", forcePush: "deny", noVerify: "deny", destructive: "ask" },
+  balanced: { commit: "allow", push: "ask", pushProtected: "deny", forcePush: "deny", noVerify: "deny", destructive: "ask" },
+  relaxed: { commit: "allow", push: "allow", pushProtected: "ask", forcePush: "ask", noVerify: "ask", destructive: "allow" },
+};
+
+const DECISIONS = new Set(["deny", "ask", "allow"]);
+
+/**
+ * The effective policy: the preset, then any per-action override. An unknown
+ * preset or value falls back to strict for that action — a typo must never
+ * loosen a guard. The pre-guardrails `agentMayCommit: true` maps to balanced.
+ */
+export function guardrailPolicy(raw = {}) {
+  const g = raw.guardrails ?? (raw.agentMayCommit === true ? { preset: "balanced" } : {});
+  const base = GUARDRAIL_PRESETS[g.preset] ?? GUARDRAIL_PRESETS.strict;
+  const policy = {};
+  for (const action of GUARDRAIL_ACTIONS) {
+    const value = g[action] ?? base[action];
+    policy[action] = DECISIONS.has(value) ? value : GUARDRAIL_PRESETS.strict[action];
+  }
+  return { preset: GUARDRAIL_PRESETS[g.preset] ? g.preset : "strict", ...policy };
+}
 
 /** An unfilled double-brace placeholder falls back to the default rather than leaking into output. */
 const filled = (value, fallback) =>
@@ -47,6 +74,8 @@ export function loadConfig() {
     owner: filled(raw.owner, DEFAULTS.owner),
     integrationBranch: filled(raw.integrationBranch, DEFAULTS.integrationBranch),
     releaseBranch: filled(raw.releaseBranch, DEFAULTS.releaseBranch),
+    workflow: raw.workflow === "light" ? "light" : "full",
+    guardrails: guardrailPolicy(raw),
     pr: { ...DEFAULTS.pr, ...(raw.pr ?? {}) },
     verify: { ...DEFAULTS.verify, ...(raw.verify ?? {}) },
   };

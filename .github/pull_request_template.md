@@ -5,6 +5,8 @@ Suggested branch name: <owner>/<type>/<slug>, e.g. jane/feat/list-pagination
 /open-pr drafts this whole description for you from your session.
 -->
 
+<!-- Full workflow: the approved spec, e.g. docs/specs/2026-01-15-pagination.md.
+Light workflow or a one-line fix: n/a, and put the plan in What and why. -->
 Spec:
 
 ## What and why

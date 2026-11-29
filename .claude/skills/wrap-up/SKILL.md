@@ -7,6 +7,11 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash(node scripts/*), Bash(git sta
 
 # Wrapping up a unit of work
 
+**Light workflow?** `/build` records its own unit in its last two steps; run
+this only when the user asks for the full checklist. If you do, steps 6 and 7
+shrink: a choice is one line in the decision log of
+`docs/decisions/README.md`, and there is no spec to mark.
+
 Run these in order. The point is not tidiness: everything below is a thing the
 *next* session pays for if it is skipped.
 
@@ -98,8 +103,9 @@ finished; a dead link means something above points at a file that moved.
 
 ## 9. The commit message
 
-Run `/generate-commit-message`. Unless `agentMayCommit` is true in
-`scripts/project.config.json`, never commit, stage or push — that is {{OWNER}}'s.
+Run `/generate-commit-message`. Then commit or push only as far as `guardrails`
+in `scripts/project.config.json` allows (`guard-bash.mjs` enforces it): with
+`commit: deny`, never commit, stage or push — that is {{OWNER}}'s.
 
 ## 10. Report
 

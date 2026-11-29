@@ -16,6 +16,8 @@
 node_modules/
 dist/
 build/
+# ...but not the /build skill, which shares the name.
+!.claude/skills/build/
 coverage/
 
 # OS and editor noise.

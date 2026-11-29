@@ -52,7 +52,7 @@ Name the consequence, not just the tool. Examples of the shape:
 - **[`rules/`](rules/README.md)** — short path-scoped files that load *when you read a matching
   source file*. Every bullet cites the bug or ADR it came from; that is where the traps are,
   so do not re-derive them.
-- **Skills** load on `/name` or when the work matches their description: `/setup-project`, `/start`, `/wrap-up`,
+- **Skills** load on `/name` or when the work matches their description: `/setup-project`, `/build`, `/start`, `/wrap-up`,
   `/open-pr`, `/log-bug`, `implementation-docs`, and the `/generate-commit-message` command.
 
 ## The map — read the one file your task needs
@@ -65,7 +65,7 @@ Name the consequence, not just the tool. Examples of the shape:
 | Pick up work, or check it was not already built | [`TODO/todo.md`](../docs/TODO/todo.md) is the queue — grep it, orient from `STATUS.md`; finished work is in [`TODO/tasks-completed.md`](../docs/TODO/tasks-completed.md) |
 | Fix or report a defect | [`bugs/bugs.md`](../docs/bugs/bugs.md) (open) · [`bugs/fixed_bugs.md`](../docs/bugs/fixed_bugs.md) (resolved, with the reasoning) — grep, never read whole |
 | Build or restyle UI | [`design-guidelines.md`](../docs/design-guidelines.md) — binding on all UI work |
-| Know what this unit of work agreed to | [`specs/`](../docs/specs/README.md) — one spec per feature, written by `/start` |
+| Know what this unit of work agreed to | full workflow: [`specs/`](../docs/specs/README.md), written by `/start` · light: the plan `/build` agreed in chat, and the work log |
 | Set up or re-personalise the project | [`docs/setup-guide.md`](../docs/setup-guide.md) — or run `/setup-project` (`--revisit` later) |
 | Understand the workflow, hooks and CI themselves | [`docs/architecture/sdlc-workflow.md`](../docs/architecture/sdlc-workflow.md) |
 | Onboard a teammate, or open a PR into `{{INTEGRATION_BRANCH}}` | [`CONTRIBUTING.md`](../CONTRIBUTING.md) — the flow, the checks, the rules; `/open-pr` drafts the title and description |
@@ -73,13 +73,21 @@ Name the consequence, not just the tool. Examples of the shape:
 
 ## Hard rules
 
-- **One feature at a time.** Stop at the feature boundary and say *run /wrap-up*; {{OWNER}}
-  reviews, commits and pushes. Never run `git commit` or `git push` while `agentMayCommit`
-  is false in `scripts/project.config.json` — `guard-bash.mjs` refuses them anyway.
+- **One feature at a time.** Stop at the feature boundary and record it (`/wrap-up` or the
+  last step of `/build`).
+- **Git stays inside the guardrails** — `guardrails` in `scripts/project.config.json` says
+  whether you may `git commit`, `git push` a feature branch, push a shared branch,
+  force-push, use `--no-verify` or discard work. `guard-bash.mjs` enforces it; a refusal
+  means hand over to {{OWNER}}, never find another way round.
 - **Never assume a decision** — taken or still open. Ask, with `AskUserQuestion`.
-- Start non-trivial work with `/start`; it writes the spec {{OWNER}} approves before code.
+- **Agree the plan before code**, in the weight `workflow` in the config names:
+  - `full` — `/start` writes a spec {{OWNER}} approves; a choice between real alternatives
+    is a **Proposed** ADR; `/wrap-up` records the unit.
+  - `light` — `/build` agrees a short plan in chat; a choice is one line in the decision log
+    of `docs/decisions/README.md`; `/build` records the unit. Offer `/start` for risky work
+    (schema, public API, auth, user data).
+  - Either way, only {{OWNER}} accepts an ADR or approves a spec.
 - Read the subsystem doc **and** the decisions index before changing either.
-- Choosing between real alternatives means writing a **Proposed** ADR; only {{OWNER}} flips a Status.
 - A trap you hit, or a bug that lands, becomes a line in `rules/` carrying its bug id —
   not a paragraph in chat.
 - Verify before pushing: `node scripts/verify.mjs` runs what CI runs. A red hook is

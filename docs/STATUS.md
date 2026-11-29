@@ -17,7 +17,7 @@ printed into every session.
    `scripts/project.config.json`, then `node scripts/verify.mjs --all` green.
 3. **Set the GitHub rulesets** listed in
    [`sdlc-workflow.md`](architecture/sdlc-workflow.md#github-settings-the-workflow-relies-on).
-4. **Start the first feature with `/start`.**
+4. **Start the first feature** with `/start` (full workflow) or `/build` (light).
 
 ## Open bugs that block
 

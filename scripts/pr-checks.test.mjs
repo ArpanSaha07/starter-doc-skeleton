@@ -62,3 +62,11 @@ test("parseFiles reads one JSON object per line", () => {
   const files = parseFiles('{"filename":"a","additions":1,"deletions":2}\n\n{"filename":"b","additions":3,"deletions":0}\n');
   assert.equal(countLines(files), 6);
 });
+
+test("the light workflow does not ask for a spec link", () => {
+  const body = template
+    .replace("## What and why", "## What and why\n\nAdds pagination.")
+    .replace("## How I tested", "## How I tested\n\nRan the unit suite.");
+  assert.equal(checkTemplate(body, template, "full").length, 1);
+  assert.deepEqual(checkTemplate(body, template, "light"), []);
+});

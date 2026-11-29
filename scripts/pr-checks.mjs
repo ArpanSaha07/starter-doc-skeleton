@@ -82,7 +82,11 @@ export function templateTestedLines(template) {
   return new Set(nonEmptyLines(section(template, "How I tested")).map((l) => l.toLowerCase()));
 }
 
-export function checkTemplate(body, template = existsSync(TEMPLATE_PATH) ? readFileSync(TEMPLATE_PATH, "utf8") : "") {
+export function checkTemplate(
+  body,
+  template = existsSync(TEMPLATE_PATH) ? readFileSync(TEMPLATE_PATH, "utf8") : "",
+  workflow = config.workflow,
+) {
   const warnings = [];
   const b = body ?? "";
 
@@ -90,7 +94,8 @@ export function checkTemplate(body, template = existsSync(TEMPLATE_PATH) ? readF
     .split(/\r?\n/)
     .find((l) => /^\s*spec:/i.test(l));
   const spec = specLine ? specLine.replace(/^\s*spec:/i, "").trim() : "";
-  if (!spec) {
+  // The light workflow has no spec files: the plan lives in What and why.
+  if (!spec && workflow !== "light") {
     warnings.push("No spec linked. Fill the Spec: line with the approved spec in docs/specs/, or n/a for a one-line fix.");
   }
 
