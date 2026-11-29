@@ -1,0 +1,82 @@
+{
+  "$comment": [
+    "The one file the scripts and hooks read for anything project-specific.",
+    "Markdown and YAML use double-brace placeholders instead, filled once by",
+    "`node scripts/init.mjs`. Keep this file small: a value that only one",
+    "script needs belongs in that script.",
+    "",
+    "setupComplete: false makes the SessionStart hook ask every session to",
+    "offer /setup-project. The skill sets it to true when it finishes.",
+    "",
+    "agentMayCommit: false means guard-bash.mjs refuses `git commit` and",
+    "`git push` from an agent session, so the owner reviews, commits and pushes.",
+    "Set it to true if agents should commit (for example in cloud sessions).",
+    "",
+    "immutable: paths whose files may never be edited once they exist on a",
+    "shared branch (database migrations are the classic case). Each entry is",
+    "enforced by scripts/hooks/guard-immutable.mjs. versionPattern is optional:",
+    "with it, the hook also refuses a new file that reuses a version number a",
+    "different file already holds on a shared branch.",
+    "",
+    "verify.components: what scripts/verify.mjs runs, and CI with it. A",
+    "component runs when a changed file starts with one of its paths. A step",
+    "with `requires` is skipped (and says so) while that file does not exist,",
+    "so the starter runs green before any application code is added."
+  ],
+
+  "projectName": "{{PROJECT_NAME}}",
+  "owner": "{{OWNER}}",
+  "integrationBranch": "{{INTEGRATION_BRANCH}}",
+  "releaseBranch": "{{RELEASE_BRANCH}}",
+  "agentMayCommit": false,
+  "setupComplete": false,
+
+  "immutable": [
+    {
+      "name": "database migrations",
+      "dir": "db/migrations/",
+      "versionPattern": "^V(\\d+)__.+\\.sql$",
+      "remedy": "Supersede it with a new migration carrying the next version number."
+    }
+  ],
+
+  "scratchFiles": [".claude/docs/commit-message.md", ".claude/docs/pr-body.md"],
+
+  "pr": {
+    "sizeLimit": 4000,
+    "lockfiles": ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock"]
+  },
+
+  "verify": {
+    "runEverythingWhen": [".github/workflows/", "scripts/project.config.json"],
+    "components": [
+      {
+        "name": "tooling",
+        "paths": ["scripts/", ".githooks/", ".claude/settings.json", ".github/pull_request_template.md"],
+        "steps": [
+          { "name": "script tests", "cmd": "node", "args": ["--test", "scripts/**/*.test.mjs"] }
+        ]
+      },
+      {
+        "name": "docs",
+        "paths": ["docs/", ".claude/", "CONTRIBUTING.md", "README.md", "AGENTS.md"],
+        "steps": [
+          { "name": "dead links", "cmd": "node", "args": ["scripts/check-links.mjs", "--strict", "--quiet"] }
+        ]
+      },
+      {
+        "name": "app",
+        "paths": ["src/", "package.json", "package-lock.json", "tsconfig.json"],
+        "steps": [
+          { "name": "lint", "cmd": "npm", "args": ["run", "lint", "--if-present"], "requires": "package.json" },
+          { "name": "type-check", "cmd": "npm", "args": ["run", "type-check", "--if-present"], "requires": "package.json" },
+          { "name": "test", "cmd": "npm", "args": ["run", "test", "--if-present"], "requires": "package.json" },
+          { "name": "build", "cmd": "npm", "args": ["run", "build", "--if-present"], "requires": "package.json" }
+        ],
+        "fullSteps": [
+          { "name": "integration tests", "cmd": "npm", "args": ["run", "test:integration", "--if-present"], "requires": "package.json" }
+        ]
+      }
+    ]
+  }
+}

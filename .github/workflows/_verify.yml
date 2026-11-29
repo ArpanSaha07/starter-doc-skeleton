@@ -1,0 +1,46 @@
+name: Verify
+
+# Reusable. Runs scripts/verify.mjs — the same script the pre-push hook runs —
+# so local and CI execute one list of checks (scripts/project.config.json).
+#
+# Add the toolchain your components need below the Node setup: setup-java,
+# setup-python, a `services:` database, a cache. Add CHECKS to the config, not
+# here; this file only prepares the machine.
+
+on:
+  workflow_call:
+    inputs:
+      args:
+        description: Arguments for verify.mjs
+        type: string
+        default: --all
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Run verify.mjs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      # Uncomment once package.json exists, or the step fails on a missing lockfile.
+      # - name: Install dependencies
+      #   run: npm ci
+
+      - name: Verify
+        env:
+          ARGS: ${{ inputs.args }}
+        # ARGS is unquoted on purpose: it is a list of flags from this repo's own
+        # callers, never from a PR author.
+        run: node scripts/verify.mjs $ARGS

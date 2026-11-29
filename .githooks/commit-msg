@@ -1,0 +1,69 @@
+#!/bin/sh
+#
+# Reject a commit subject that is not semantic.
+#
+# WHY THIS EXISTS
+#
+# A log written with care reads `fix(api): reject expired tokens`. A log
+# written in a hurry, or from a GUI client, reads `Fixed a thing in the file`
+# and `Merging changes from feature into develop`. A convention that only
+# holds when someone remembers it is not a convention.
+#
+# WHY PURE sh, AND NO NODE
+#
+# GitHub Desktop and IDE git integrations run hooks in a minimal environment;
+# a hook that needs node on PATH silently does not run in exactly the client
+# that writes the worst messages. This uses nothing but sh, grep and sed.
+#
+# ENABLE IT (once per clone, same setting as pre-commit and pre-push):
+#
+#   git config core.hooksPath .githooks
+#
+# BYPASS:  git commit --no-verify   (it will be in the log forever)
+#
+# The same pattern lives in scripts/pr-checks.mjs, because a squash merge
+# uses the PR title as the subject and no local hook ever sees that commit.
+# Change one, change both.
+
+msg_file="$1"
+[ -f "$msg_file" ] || exit 0
+
+# The subject is the first line that is neither a comment nor blank.
+subject=$(grep -v '^#' "$msg_file" | sed '/./,$!d' | head -n 1)
+[ -n "$subject" ] || exit 0
+
+# Git writes these itself; rejecting them would break merge, revert and
+# rebase --autosquash for no gain.
+case "$subject" in
+    'Merge '*|'Revert '*|'fixup! '*|'squash! '*|'amend! '*) exit 0 ;;
+esac
+
+fail() {
+    echo "commit-msg: $1"
+    echo ""
+    echo "  subject: $subject"
+    echo ""
+    echo "Format:  type(scope): summary in the imperative, lowercase, no full stop"
+    echo "         at most 72 characters, 50 or fewer preferred"
+    echo ""
+    echo "Types:   feat fix docs style refactor perf test build ci chore revert"
+    echo "Scope:   optional, lowercase - an area of the code, e.g. api, ui, db, ci, deps"
+    echo ""
+    echo "Example: fix(api): reject expired tokens"
+    echo ""
+    echo "Run /generate-commit-message, then:"
+    echo "  git commit -F .claude/docs/commit-message.md"
+    exit 1
+}
+
+if [ "${#subject}" -gt 72 ]; then
+    fail "subject is ${#subject} characters; the limit is 72."
+fi
+
+pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [a-z0-9`].*[^.]$'
+
+if ! printf '%s\n' "$subject" | grep -Eq "$pattern"; then
+    fail "subject is not a semantic commit subject."
+fi
+
+exit 0

@@ -1,0 +1,24 @@
+# Secrets — never commit real values. A committed template is re-included.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Claude Code scratch output: rewritten every run, never part of a change.
+.claude/docs/commit-message.md
+.claude/docs/pr-body.md
+
+# Personal Claude Code settings. .claude/settings.json is shared and IS committed.
+.claude/settings.local.json
+
+# Dependencies and build output — extend for your stack.
+node_modules/
+dist/
+build/
+coverage/
+
+# OS and editor noise.
+.DS_Store
+Thumbs.db
+.idea/

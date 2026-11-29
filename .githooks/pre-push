@@ -1,0 +1,70 @@
+#!/bin/sh
+#
+# Run the checks CI runs, before the code leaves the machine.
+#
+# CI catches a broken build several minutes after the push, in a browser tab.
+# This catches it in the same terminal, before there is anything to catch.
+# scripts/verify.mjs is the same script CI runs, so a green here is a
+# prediction of a green there.
+#
+# The hook is committed rather than living in .git/hooks so it is reviewable
+# and shared; core.hooksPath is what activates it, and stays a local choice.
+#
+# ENABLE (once per clone):  git config core.hooksPath .githooks
+# BYPASS:                   git push --no-verify   (a red hook means stop and ask)
+#
+# stdin gives one line per ref being pushed:
+#   <local ref> <local sha> <remote ref> <remote sha>
+
+set -e
+
+repo_root=$(git rev-parse --show-toplevel)
+base=""
+pushing=""
+
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+    # Branch deletion - nothing to verify.
+    case "$local_sha" in
+        *[!0]*) ;;
+        *) continue ;;
+    esac
+    pushing="yes"
+    # An all-zero remote sha means the branch is new upstream: there is no base
+    # to diff against, so fail OPEN and verify everything rather than nothing.
+    case "$remote_sha" in
+        *[!0]*) base="$remote_sha" ;;
+    esac
+done
+
+[ -n "$pushing" ] || exit 0
+
+if [ -n "$base" ]; then
+    set -- --base "$base"
+else
+    set -- --all
+fi
+
+echo "pre-push: verifying before push (a red result means stop and fix, not --no-verify)"
+
+if ! node "$repo_root/scripts/verify.mjs" "$@"; then
+    echo ""
+    echo "pre-push: checks failed - push aborted."
+    exit 1
+fi
+
+# Docs staleness, reported after the tests and never blocking.
+#
+# A stale document breaks nothing today, so failing the push over one would
+# only teach people to reach for --no-verify - and that flag also skips the
+# tests above. `|| skipped` rather than `|| true`: both keep the push going,
+# but `|| true` also swallows the checker CRASHING, which is then
+# indistinguishable from it finding nothing.
+skipped() {
+    echo "pre-push: $1 did not run (exit $2) - advisory check skipped, not a failure"
+}
+
+if [ -n "$base" ]; then
+    node "$repo_root/scripts/check-docs.mjs" --base "$base" --quiet || skipped check-docs.mjs $?
+else
+    node "$repo_root/scripts/check-docs.mjs" --quiet || skipped check-docs.mjs $?
+fi

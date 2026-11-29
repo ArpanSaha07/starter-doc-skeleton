@@ -1,0 +1,67 @@
+name: Branch checks
+
+# Fast feedback on a branch push. The iteration loop, not the merge gate.
+#
+# NOTHING IN THIS FILE MAY BE NAMED `CI`. That is the one check the rulesets
+# require (see ci.yml); a push run emitting it too would make it ambiguous
+# which run satisfied the gate.
+#
+# A branch with an open PR is skipped: ci.yml is already testing that commit,
+# more thoroughly. Without this file, a branch with no PR would run nothing.
+
+on:
+  push:
+    branches-ignore:
+      - '{{RELEASE_BRANCH}}'
+      - '{{INTEGRATION_BRANCH}}'
+      # Dependabot opens a PR in the same breath; the PR run supersedes this.
+      - 'dependabot/**'
+      - 'gh-readonly-queue/**'
+
+concurrency:
+  group: branch-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  should-run:
+    name: Skip if a PR already tests this branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.pr.outputs.skip }}
+    steps:
+      - name: Look for an open pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # If the lookup fails, run anyway: a duplicate run is the cheap mistake.
+          open=$(gh pr list --head "$BRANCH" --state open --json number --jq 'length' 2>/dev/null || echo 0)
+          if [ "$open" -gt 0 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Branch has an open PR; ci.yml tests this commit."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  secret-scan:
+    name: Secret scan
+    needs: should-run
+    if: needs.should-run.outputs.skip != 'true'
+    uses: ./.github/workflows/_secret-scan.yml
+
+  # Not --full: the slow suites run on the pull request.
+  verify:
+    name: Verify
+    needs: should-run
+    if: needs.should-run.outputs.skip != 'true'
+    uses: ./.github/workflows/_verify.yml
+    with:
+      args: --all

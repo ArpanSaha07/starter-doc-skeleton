@@ -1,0 +1,8 @@
+# Findings gitleaks should not report. One fingerprint per line, in the form
+#   <commit>:<path>:<rule-id>:<line>
+# which is printed under "Fingerprint:" in the scan output.
+#
+# Add an entry ONLY for a value that is provably not a credential (a test key
+# that signs nothing real), with a comment saying why. Anything that ever
+# authenticated against a real system must be ROTATED, not ignored — rewriting
+# history does not help once the commit was pushed.

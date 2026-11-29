@@ -1,0 +1,53 @@
+name: PR checks
+
+# Title, template and size on pull requests into the integration branch.
+# WARNINGS ONLY: every finding is a `::warning::` annotation and the job
+# succeeds (ADR-002). The logic is in scripts/pr-checks.mjs so it can be tested
+# locally: node --test scripts/pr-checks.test.mjs
+#
+# NEVER NAME ANYTHING HERE `CI`, and never make this a required check while it
+# only warns.
+
+on:
+  pull_request:
+    branches: ['{{INTEGRATION_BRANCH}}']
+    # `edited` re-checks when the author fixes the title or the description.
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pr-checks:
+    name: PR checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: List changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${GH_REPO}/pulls/${PR_NUMBER}/files" \
+            --jq '.[] | {filename, additions, deletions}' \
+            > "${RUNNER_TEMP}/files.jsonl"
+
+      # Title and body arrive through env, never `${{ }}` inside the script:
+      # both are written by whoever opens the PR — a shell-injection sink.
+      - name: Check title, template and size (warnings only)
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/pr-checks.mjs "${RUNNER_TEMP}/files.jsonl"
