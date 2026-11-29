@@ -1,0 +1,23 @@
+# Paths where a change needs {{OWNER}}'s review. GitHub requests the review
+# automatically, and a ruleset with "require review from code owners" makes it
+# required.
+#
+# GitHub reads this file from each PR's BASE branch, so a change here takes
+# effect once it is merged there. A PR cannot change its own reviewers.
+#
+# Anything not listed still needs one approval; these paths make sure the
+# review lands on the parts that are hardest to undo. Add your own: auth and
+# security code, the API contract, migrations.
+
+# CI, the merge gate, this file and the PR template.
+/.github/                     @{{GITHUB_HANDLE}}
+
+# The rules every Claude session follows, the hooks, and the settled decisions.
+/.claude/rules/               @{{GITHUB_HANDLE}}
+/.claude/settings.json        @{{GITHUB_HANDLE}}
+/scripts/hooks/               @{{GITHUB_HANDLE}}
+/scripts/project.config.json  @{{GITHUB_HANDLE}}
+/docs/decisions/              @{{GITHUB_HANDLE}}
+
+# What the product is meant to be.
+/docs/product.md              @{{GITHUB_HANDLE}}

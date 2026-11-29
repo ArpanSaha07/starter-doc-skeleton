@@ -1,0 +1,52 @@
+{
+  "$comment": [
+    "Which architecture doc, skill or rule covers which code. Read by",
+    "scripts/check-docs.mjs, which reports when an area changed and the file",
+    "describing it did not.",
+    "",
+    "Prefixes, matched against repo-relative paths from `git diff --name-only`.",
+    "A file may map to more than one entry; every match is reported.",
+    "",
+    "Keep this honest rather than complete: a mapping that fires on changes the",
+    "doc does not actually describe trains you to ignore the warning, which is",
+    "the only failure mode that matters for an advisory check. An area no doc",
+    "describes is deliberately absent until someone writes the doc.",
+    "",
+    "`rules` holds .claude/rules/*.md. A rule's own `paths:` frontmatter is",
+    "deliberately broader than its entry here: frontmatter decides when the rule",
+    "is LOADED; this map decides when you are NAGGED to re-read it, so it lists",
+    "only the paths whose change could make a bullet untrue.",
+    "",
+    "`skills` reports a change to code a skill governs, so the skill's",
+    "procedure is re-read. Shape: { \"name\": { \"path\": \"...\", \"reason\": \"...\", \"paths\": [...] } }"
+  ],
+
+  "docs": {
+    "sdlc-workflow.md": {
+      "covers": "The workflow: specs, skills, git hooks, Claude Code hooks, verify.mjs, the docs checkers, CI and the PR checks",
+      "paths": [
+        ".githooks/",
+        ".github/workflows/",
+        ".github/pull_request_template.md",
+        ".github/CODEOWNERS",
+        ".claude/settings.json",
+        ".claude/skills/",
+        ".claude/commands/",
+        "scripts/"
+      ]
+    }
+  },
+
+  "rules": {
+    "ci-and-tooling.md": {
+      "reason": "The gate, fail-open, the CI name, the hooks' exit codes",
+      "paths": [".github/workflows/", ".githooks/", "scripts/verify.mjs", "scripts/pr-checks.mjs", "scripts/hooks/"]
+    },
+    "knowledge-base.md": {
+      "reason": "Stamps, indexes and ids, as the checkers and next-id.mjs read them",
+      "paths": ["scripts/check-docs.mjs", "scripts/check-links.mjs", "scripts/next-id.mjs", "scripts/docs-map.json"]
+    }
+  },
+
+  "skills": {}
+}

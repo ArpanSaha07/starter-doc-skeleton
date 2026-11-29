@@ -1,0 +1,150 @@
+name: CI
+
+# The single entry point and the merge gate. Files named _*.yml are reusable
+# workflows called from here, never triggered on their own.
+#
+# THE ONE REQUIRED CHECK
+#
+# The rulesets require exactly one status check, `CI` — the `ci-success` job at
+# the bottom. Never require the component jobs: they are skipped by job-level
+# filtering, and a required check that never starts waits forever on
+# "Expected — Waiting for status". `ci-success` always runs and treats skipped
+# as passed, which is what lets filtering and branch protection coexist.
+#
+# WHY THERE IS NO `push:` TRIGGER
+#
+# A required check is matched by NAME. A push run also emitting `CI` on the same
+# commit makes it ambiguous which run satisfied the gate. Pushes are handled by
+# branch-checks.yml: its own workflow, its own check name, and it skips when the
+# branch already has an open PR, so no commit is tested twice.
+#
+# Nothing runs after a merge: with "require branches to be up to date" on, what
+# the PR tested IS the merge result. Turn that setting off and this reasoning
+# dies with it.
+
+on:
+  pull_request:
+    branches: ['{{RELEASE_BRANCH}}', '{{INTEGRATION_BRANCH}}']
+  merge_group:
+  workflow_dispatch:
+
+concurrency:
+  # One run per PR; merge-queue runs are never cancelled, each gates a merge.
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Did this change touch anything that could affect a build?
+  #
+  # Asked the SAFE way round: everything counts as code except a short list of
+  # paths that provably cannot influence a build. Forgetting to update the list
+  # costs wasted minutes, never a missed failure. (Per-component globs need a
+  # complete dependency graph, and an incomplete one skips a job and reports
+  # green.) Fine-grained scoping happens inside verify.mjs instead.
+  # ---------------------------------------------------------------------------
+  changes:
+    name: Detect whether any code changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.decide.outputs.code }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # merge_group and workflow_dispatch give paths-filter no base. Fail OPEN.
+      - name: Decide whether change detection can be trusted
+        id: force
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          case "${EVENT_NAME}" in
+            workflow_dispatch|merge_group) echo "all=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "all=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      # Adding to the exclusions is a claim that a path is inert — verify it.
+      # Markdown qualifies only while nothing imports it (adopting MDX would
+      # make **/*.md build input). Markdown is still link-checked by the `docs`
+      # job below, which runs on every PR.
+      - name: Filter paths
+        id: filter
+        if: steps.force.outputs.all != 'true'
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        with:
+          filters: |
+            code:
+              - '**'
+              - '!**/*.md'
+              - '!.vscode/**'
+              - '!LICENSE'
+              - '!.gitattributes'
+
+      # `!= false` rather than `== true`: an empty or changed output still runs
+      # everything. Only an explicit `false` skips.
+      - name: Combine
+        id: decide
+        env:
+          ALL: ${{ steps.force.outputs.all }}
+          CODE: ${{ steps.filter.outputs.code }}
+        run: |
+          set -euo pipefail
+          if [ "$ALL" = "true" ] || [ "$CODE" != "false" ]; then
+            echo "code=true" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "code=false" | tee -a "$GITHUB_OUTPUT"
+            echo "Documentation-only change: no build or test job will run."
+          fi
+
+  # Runs whatever changed: a leaked credential can be in any file, and it is the
+  # one failure a follow-up commit cannot undo.
+  secret-scan:
+    name: Secret scan
+    uses: ./.github/workflows/_secret-scan.yml
+
+  # Dead links and anchors, on every PR including docs-only ones: a fact, not a
+  # judgement, so it gates (unlike check-docs.mjs, which stays advisory).
+  docs:
+    name: Docs
+    uses: ./.github/workflows/_verify.yml
+    with:
+      args: --only docs
+
+  verify:
+    name: Verify
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/_verify.yml
+    with:
+      args: --all --full
+
+  # ---------------------------------------------------------------------------
+  # THE required status check. Require this one, and only this one.
+  # ---------------------------------------------------------------------------
+  ci-success:
+    name: CI
+    if: always()
+    needs: [changes, secret-scan, docs, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report component results
+        run: |
+          echo "changes:     ${{ needs.changes.result }}"
+          echo "secret-scan: ${{ needs.secret-scan.result }}"
+          echo "docs:        ${{ needs.docs.result }}"
+          echo "verify:      ${{ needs.verify.result }}"
+
+      - name: Fail if any component failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
+      - name: Pass
+        run: echo "All required checks passed or were not applicable."

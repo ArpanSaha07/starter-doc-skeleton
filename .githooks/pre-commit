@@ -1,0 +1,18 @@
+#!/bin/sh
+#
+# Advisory doc check on what is about to be committed. Never blocks.
+#
+# pre-push already reports code that changed without its doc, but by then the
+# commit is written and the message is spent. Saying it here, while the diff
+# is still in front of you, is the cheap moment - add the doc to the same
+# commit, or decide knowingly that it does not need one.
+#
+# --staged checks the index; --quiet prints nothing when nothing mapped moved.
+#
+# ENABLE:  git config core.hooksPath .githooks
+# BYPASS:  not needed - this cannot fail a commit.
+
+repo_root=$(git rev-parse --show-toplevel)
+command -v node >/dev/null 2>&1 || exit 0
+node "$repo_root/scripts/check-docs.mjs" --staged --quiet || true
+exit 0

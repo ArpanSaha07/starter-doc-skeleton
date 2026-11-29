@@ -1,0 +1,33 @@
+version: 2
+
+# Weekly dependency PRs, grouped so a quiet week produces a few PRs rather than
+# forty. Every PR runs the full CI tier, so a bump that breaks the build says so
+# before it is merged.
+#
+# Majors are deliberately NOT grouped: they are the ones that need reading, and
+# burying a major inside a minor-and-patch PR is how a breaking change gets
+# rubber-stamped.
+
+updates:
+  # The pinned action shas in .github/workflows/. Dependabot bumps the sha and
+  # the version comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']
+
+  # Uncomment and point at your manifest once it exists.
+  # - package-ecosystem: npm          # or maven, pip, gomod, cargo, docker ...
+  #   directory: /
+  #   schedule:
+  #     interval: weekly
+  #     day: monday
+  #   open-pull-requests-limit: 5
+  #   groups:
+  #     minor-patch:
+  #       patterns: ['*']
+  #       update-types: [minor, patch]
